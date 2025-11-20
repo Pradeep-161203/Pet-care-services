@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./Booking.css";
+import { apiFetch } from "../utils/api";
 
 function Booking({ setPage, user }) {
   const [bookingData, setBookingData] = useState({
@@ -37,7 +38,7 @@ function Booking({ setPage, user }) {
   useEffect(() => {
     const fetchServices = async () => {
       try {
-        const res = await fetch("http://localhost:5000/services");
+        const res = await apiFetch("/services");
         const data = await res.json();
         const list = (data.services || []).map(s => ({
           id: s._id,
@@ -89,7 +90,7 @@ function Booking({ setPage, user }) {
         time: bookingData.time,
         specialRequests: bookingData.specialRequests
       };
-      const res = await fetch("http://localhost:5000/booking", {
+      const res = await apiFetch("/booking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)

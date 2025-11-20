@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "./Contact.css";
+import { apiFetch } from "../utils/api";
 
 function Contact({ setPage, user }) {
   const [formData, setFormData] = useState({
@@ -12,6 +13,7 @@ function Contact({ setPage, user }) {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null);
+  const [error, setError] = useState("");
 
   const services = [
     "Pet Grooming",
@@ -35,9 +37,10 @@ function Contact({ setPage, user }) {
     e.preventDefault();
     setIsSubmitting(true);
     setSubmitStatus(null);
+    setError("");
 
     try {
-      const response = await fetch("http://localhost:5000/contact", {
+      const response = await apiFetch("/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -55,6 +58,7 @@ function Contact({ setPage, user }) {
         setError(data.msg || "Failed to send message. Please try again.");
       } else {
         setSubmitStatus("success");
+        setError("");
         setFormData({
           name: user?.name || "",
           email: user?.email || "",
@@ -136,6 +140,11 @@ function Contact({ setPage, user }) {
             {submitStatus === "success" && (
               <div className="success-message">
                 ✅ Thank you for your message! We'll get back to you within 24 hours.
+              </div>
+            )}
+            {error && (
+              <div className="error-message">
+                {error}
               </div>
             )}
 

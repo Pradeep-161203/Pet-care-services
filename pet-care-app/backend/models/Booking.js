@@ -15,7 +15,10 @@ const BookingSchema = new mongoose.Schema({
   time: { type: String },
   specialRequests: { type: String },
   status: { type: String, enum: ['pending', 'confirmed', 'cancelled', 'completed'], default: 'pending' },
-  createdAt: { type: Date, default: Date.now }
+  assignedAdminId: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
+  assignedAdminName: { type: String },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
 });
 
 module.exports = mongoose.model("Booking", BookingSchema);

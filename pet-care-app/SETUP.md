@@ -30,9 +30,9 @@
    The backend will run on http://localhost:5000
 
 ### Frontend Setup
-1. Navigate to the main project directory:
+1. Navigate to the frontend directory:
    ```bash
-   cd pet-care-app
+   cd pet-care-app/frontend
    ```
 
 2. Install dependencies:

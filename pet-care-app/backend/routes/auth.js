@@ -34,6 +34,27 @@ router.post("/booking", async (req, res) => {
   }
 });
 
+// GET BOOKINGS FOR A USER
+router.get("/bookings", async (req, res) => {
+  try {
+    const { userId, email } = req.query;
+
+    if (!userId && !email) {
+      return res.status(400).json({ msg: "userId or email is required" });
+    }
+
+    const filter = {};
+    if (userId) filter.userId = userId;
+    if (email) filter.userEmail = email;
+
+    const bookings = await Booking.find(filter).sort({ createdAt: -1 });
+    res.json({ bookings });
+  } catch (error) {
+    console.error("User bookings fetch error:", error);
+    res.status(500).json({ msg: "Server error: " + error.message });
+  }
+});
+
 
 
 // Password validation function

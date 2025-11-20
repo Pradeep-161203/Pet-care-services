@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./AdminDashboard.css";
+import { apiFetch, buildImageUrl } from "../../utils/api";
 
 function AdminDashboard({ setPage, admin, setAdmin }) {
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -10,46 +11,113 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [myServices, setMyServices] = useState([]);
-  const [showAddService, setShowAddService] = useState(false);
+  const [allAdmins, setAllAdmins] = useState([]);
+  const [adminsError, setAdminsError] = useState("");
 
   useEffect(() => {
     fetchDashboardData();
   }, []);
+
+  useEffect(() => {
+    if (admin) {
+      console.log("Admin object:", admin);
+    }
+  }, [admin]);
+
+  useEffect(() => {
+    if (allAdmins.length > 0) {
+      console.log("All admins loaded:", allAdmins.map(a => ({ id: a._id || a.id, name: a.name })));
+    }
+  }, [allAdmins]);
+
+  const fetchAdmins = async () => {
+    try {
+      setAdminsError("");
+      const apiUrl = "/admin/admins";
+      console.log("🔄 Fetching admins from:", apiUrl);
+      console.log("Full API base URL:", process.env.REACT_APP_API_BASE_URL || "http://localhost:5000");
+      const adminsRes = await apiFetch(apiUrl);
+      console.log("Admins API response status:", adminsRes.status);
+      
+      if (!adminsRes.ok) {
+        const errorText = await adminsRes.text();
+        console.error("Admins API error response:", errorText);
+        setAdminsError(errorMsg);
+        throw new Error(errorMsg);
+      }
+      
+      const contentType = adminsRes.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await adminsRes.text();
+        console.error("Admins API returned non-JSON:", text);
+        const errorMsg = "Admins API returned non-JSON response: " + text.substring(0, 100);
+        setAdminsError(errorMsg);
+        throw new Error(errorMsg);
+      }
+      
+      const adminsData = await adminsRes.json();
+      console.log("Admins API response data:", adminsData);
+      
+      if (adminsData.admins && Array.isArray(adminsData.admins)) {
+        setAllAdmins(adminsData.admins);
+        setAdminsError("");
+        console.log(`✅ Loaded ${adminsData.admins.length} admins for assignment:`, adminsData.admins.map(a => a.name));
+        return adminsData.admins;
+      } else {
+        console.warn("⚠️ Admins data is not an array:", adminsData);
+        const errorMsg = "Admins data format is incorrect. Expected array but got: " + typeof adminsData.admins;
+        setAdminsError(errorMsg);
+        setAllAdmins([]);
+        return [];
+      }
+    } catch (adminError) {
+      console.error("❌ Error fetching admins:", adminError);
+      console.error("Error details:", adminError.message, adminError.stack);
+      const errorMsg = adminError.message || "Unknown error occurred while fetching admins";
+      setAdminsError(errorMsg);
+      setAllAdmins([]);
+      return [];
+    }
+  };
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
       
       // Fetch dashboard stats
-      const statsRes = await fetch("http://localhost:5000/admin/dashboard");
+      const statsRes = await apiFetch("/admin/dashboard");
       const statsData = await statsRes.json();
       setStats(statsData.stats);
 
       // Fetch users
-      const usersRes = await fetch("http://localhost:5000/admin/users");
+      const usersRes = await apiFetch("/admin/users");
       const usersData = await usersRes.json();
       setUsers(usersData.users);
 
       // Fetch contacts
-      const contactsRes = await fetch("http://localhost:5000/admin/contacts");
+      const contactsRes = await apiFetch("/admin/contacts");
       const contactsData = await contactsRes.json();
-      setContacts(contactsData.contacts);
+      setContacts(contactsData.contacts || []);
 
       // Fetch activities
-      const activitiesRes = await fetch("http://localhost:5000/admin/activities");
+      const activitiesRes = await apiFetch("/admin/activities");
       const activitiesData = await activitiesRes.json();
       setActivities(activitiesData.activities);
 
-      // Fetch admin services
       // Fetch bookings
-      const bookingsRes = await fetch("http://localhost:5000/admin/bookings");
+      const bookingsRes = await apiFetch("/admin/bookings");
       const bookingsData = await bookingsRes.json();
       setBookings(bookingsData.bookings || []);
+
+      // Fetch admin services
       if (admin?.id) {
-        const myRes = await fetch(`http://localhost:5000/admin/services?adminId=${admin.id}`);
+        const myRes = await apiFetch(`/admin/services?adminId=${admin.id}`);
         const myData = await myRes.json();
         setMyServices(myData.services || []);
       }
+
+      // Fetch all admins for assignment dropdown
+      await fetchAdmins();
 
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
@@ -65,7 +133,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
 
   const updateContactStatus = async (contactId, status, adminNotes) => {
     try {
-      const res = await fetch(`http://localhost:5000/admin/contacts/${contactId}`, {
+      const res = await apiFetch(`/admin/contacts/${contactId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, adminNotes }),
@@ -88,7 +156,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
     if (!window.confirm("Are you sure you want to delete this contact?")) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/admin/contacts/${contactId}`, {
+      const res = await apiFetch(`/admin/contacts/${contactId}`, {
         method: "DELETE",
       });
 
@@ -151,6 +219,12 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
             onClick={() => setActiveTab("users")}
           >
             👥 Users ({stats.totalUsers || 0})
+          </button>
+          <button 
+            className={`nav-item ${activeTab === "activities" ? "active" : ""}`}
+            onClick={() => setActiveTab("activities")}
+          >
+            📈 Activities
           </button>
           <button 
             className={`nav-item ${activeTab === "contacts" ? "active" : ""}`}
@@ -410,7 +484,47 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
 
         {activeTab === "bookings" && (
           <div className="contacts-content">
-            <h1>Bookings</h1>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h1 style={{ margin: 0 }}>Bookings</h1>
+              <button
+                onClick={async () => {
+                  console.log("Manual refresh of admins triggered");
+                  await fetchAdmins();
+                }}
+                style={{
+                  padding: '8px 16px',
+                  background: '#2a9d8f',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '0.9rem'
+                }}
+              >
+                🔄 Refresh Admins
+              </button>
+            </div>
+            {allAdmins.length > 0 && (
+              <p style={{ color: '#666', marginBottom: '15px', fontSize: '0.9rem' }}>
+                ✅ {allAdmins.length} admin{allAdmins.length !== 1 ? 's' : ''} available for assignment
+              </p>
+            )}
+            {allAdmins.length === 0 && !loading && (
+              <div style={{ 
+                background: '#fff3cd', 
+                border: '1px solid #ffc107', 
+                borderRadius: '8px', 
+                padding: '15px', 
+                marginBottom: '15px' 
+              }}>
+
+                {adminsError && (
+                  <p style={{ color: '#e74c3c', margin: '0 0 10px 0', fontSize: '0.85rem', fontFamily: 'monospace' }}>
+                    Error: {adminsError}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="activities-table">
               <table>
                 <thead>
@@ -420,6 +534,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
                     <th>Pet</th>
                     <th>Date/Time</th>
                     <th>Status</th>
+                    <th>Assigned Admin</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -448,26 +563,124 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
                         <span className={`status-badge ${b.status}`}>{b.status}</span>
                       </td>
                       <td>
-                        <select
-                          className="status-select"
-                          value={b.status}
-                          onChange={async (e) => {
-                            const status = e.target.value;
-                            const res = await fetch(`http://localhost:5000/admin/bookings/${b._id}`, {
-                              method: 'PUT',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ status })
-                            });
-                            if (res.ok) {
-                              setBookings(prev => prev.map(x => x._id === b._id ? { ...x, status } : x));
-                            }
-                          }}
-                        >
-                          <option value="pending">pending</option>
-                          <option value="confirmed">confirmed</option>
-                          <option value="cancelled">cancelled</option>
-                          <option value="completed">completed</option>
-                        </select>
+                        {b.assignedAdminName ? (
+                          <div>
+                            <span style={{ color: '#2a9d8f', fontWeight: 600 }}>{b.assignedAdminName}</span>
+                            {(String(b.assignedAdminId) === String(admin?.id)) && (
+                              <small style={{ display: 'block', color: '#27ae60', fontSize: '0.8rem' }}>✓ You</small>
+                            )}
+                          </div>
+                        ) : (
+                          <span style={{ color: '#999', fontStyle: 'italic' }}>Not assigned</span>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '200px' }}>
+                          <select
+                            className="status-select"
+                            value={b.status}
+                            onChange={async (e) => {
+                              const status = e.target.value;
+                              const res = await apiFetch(`/admin/bookings/${b._id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ 
+                                  status,
+                                  adminId: b.assignedAdminId || admin?.id,
+                                  adminName: b.assignedAdminName || admin?.name
+                                })
+                              });
+                              if (res.ok) {
+                                const data = await res.json();
+                                setBookings(prev => prev.map(x => x._id === b._id ? { ...x, ...data.booking } : x));
+                              } else {
+                                const errorData = await res.json().catch(() => ({ msg: "Failed to update" }));
+                                alert("Error: " + (errorData.msg || "Failed to update booking"));
+                              }
+                            }}
+                            style={{ marginBottom: '8px' }}
+                          >
+                            <option value="pending">pending</option>
+                            <option value="confirmed">confirmed</option>
+                            <option value="cancelled">cancelled</option>
+                            <option value="completed">completed</option>
+                          </select>
+                          <select
+                            className="admin-select"
+                            value={b.assignedAdminId ? String(b.assignedAdminId) : ""}
+                            onChange={async (e) => {
+                              const selectedAdminId = e.target.value;
+                              if (!selectedAdminId) {
+                                // Unassign
+                                const res = await apiFetch(`/admin/bookings/${b._id}`, {
+                                  method: 'PUT',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ 
+                                    status: b.status,
+                                    adminId: null,
+                                    adminName: null
+                                  })
+                                });
+                                if (res.ok) {
+                                  const data = await res.json();
+                                  setBookings(prev => prev.map(x => x._id === b._id ? { ...x, ...data.booking } : x));
+                                }
+                                return;
+                              }
+                              const selectedAdmin = allAdmins.find(a => String(a._id || a.id) === selectedAdminId);
+                              if (!selectedAdmin) {
+                                alert("Selected admin not found");
+                                return;
+                              }
+                              const res = await apiFetch(`/admin/bookings/${b._id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ 
+                                  status: b.status,
+                                  adminId: selectedAdmin._id || selectedAdmin.id,
+                                  adminName: selectedAdmin.name
+                                })
+                              });
+                              if (res.ok) {
+                                const data = await res.json();
+                                setBookings(prev => prev.map(x => x._id === b._id ? { ...x, ...data.booking } : x));
+                              } else {
+                                const errorData = await res.json().catch(() => ({ msg: "Failed to assign" }));
+                                alert("Error: " + (errorData.msg || "Failed to assign booking"));
+                              }
+                            }}
+                            style={{
+                              padding: '6px 12px',
+                              fontSize: '0.9rem',
+                              border: '2px solid #e1e5e9',
+                              borderRadius: '4px',
+                              cursor: 'pointer',
+                              background: 'white'
+                            }}
+                          >
+                            <option value="">-- Select Admin --</option>
+                            {allAdmins.length === 0 ? (
+                              <option value="" disabled>Loading admins...</option>
+                            ) : (
+                              allAdmins.map((adm) => {
+                                const admId = String(adm._id || adm.id);
+                                return (
+                                  <option 
+                                    key={admId} 
+                                    value={admId}
+                                  >
+                                    {adm.name} {admId === String(admin?.id) ? '(You)' : ''}
+                                  </option>
+                                );
+                              })
+                            )}
+                          </select>
+                          {allAdmins.length === 0 && (
+                            <small style={{ color: '#999', fontSize: '0.8rem', marginTop: '4px' }}>
+                              No admins available
+                            </small>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -501,7 +714,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
                     </div>
                   </div>
                   <div className="contact-info">
-                    {svc.imageUrl && <img src={svc.imageUrl} alt={svc.name} style={{ maxWidth: 200, borderRadius: 8 }} />}
+                    {svc.imageUrl && <img src={buildImageUrl(svc.imageUrl)} alt={svc.name} style={{ maxWidth: 200, borderRadius: 8 }} />}
                     <p style={{ marginTop: 10 }}>{svc.description}</p>
                     {svc.priceText && <p><strong>Price:</strong> {svc.priceText}</p>}
                     {svc.durationText && <p><strong>Duration:</strong> {svc.durationText}</p>}
@@ -520,7 +733,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
                         const priceText = prompt("Price", svc.priceText || "") ?? svc.priceText;
                         const durationText = prompt("Duration", svc.durationText || "") ?? svc.durationText;
                         const features = prompt("Features (one per line)", (svc.features||[]).join("\n")) ?? (svc.features||[]).join("\n");
-                        const res = await fetch(`http://localhost:5000/admin/services/${svc._id}`, {
+                        const res = await apiFetch(`/admin/services/${svc._id}`, {
                           method: "PUT",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ name, description, priceText, durationText, features })
@@ -538,7 +751,7 @@ function AdminDashboard({ setPage, admin, setAdmin }) {
                       className="delete-btn"
                       onClick={async () => {
                         if (!confirm("Delete this service?")) return;
-                        const res = await fetch(`http://localhost:5000/admin/services/${svc._id}`, { method: "DELETE" });
+                        const res = await apiFetch(`/admin/services/${svc._id}`, { method: "DELETE" });
                         if (res.ok) {
                           setMyServices(prev => prev.filter(s => s._id !== svc._id));
                           alert("Deleted");
@@ -601,12 +814,12 @@ function AddServiceForm({ admin, onSuccess }) {
         data.append("durationText", form.durationText);
         data.append("adminId", admin?.id || "");
         data.append("image", form.imageFile);
-        res = await fetch("http://localhost:5000/admin/services/upload", {
+        res = await apiFetch("/admin/services/upload", {
           method: "POST",
           body: data
         });
       } else {
-        res = await fetch("http://localhost:5000/admin/services", {
+        res = await apiFetch("/admin/services", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

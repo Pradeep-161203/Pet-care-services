@@ -167,6 +167,44 @@ router.post("/admin/login", async (req, res) => {
   }
 });
 
+// GET ALL ADMINS
+router.get("/admin/admins", async (req, res) => {
+  try {
+    console.log("📥 GET /admin/admins endpoint called");
+    
+    // Fetch all admins from database (no filters to show all created admins)
+    const admins = await Admin.find({})
+      .select('-password')
+      .sort({ name: 1, createdAt: -1 });
+    
+    console.log(`✅ Fetched ${admins.length} admins for assignment dropdown`);
+    
+    // Log admin details for debugging
+    if (admins.length > 0) {
+      console.log("📋 Admin list:", admins.map(a => ({ 
+        id: a._id, 
+        name: a.name, 
+        email: a.email, 
+        isActive: a.isActive 
+      })));
+    } else {
+      console.warn("⚠️ No admins found in database! Make sure admins are created.");
+    }
+    
+    const response = { admins: admins || [] };
+    console.log("📤 Sending response:", { count: response.admins.length });
+    res.json(response);
+  } catch (error) {
+    console.error("❌ Error fetching admins:", error);
+    console.error("Error stack:", error.stack);
+    res.status(500).json({ 
+      msg: "Server error: " + error.message, 
+      admins: [],
+      error: error.toString()
+    });
+  }
+});
+
 // GET ALL USERS
 router.get("/admin/users", async (req, res) => {
   try {
@@ -392,15 +430,46 @@ router.get("/admin/bookings", async (req, res) => {
 // ADMIN: UPDATE BOOKING STATUS
 router.put("/admin/bookings/:id", async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, adminId, adminName } = req.body;
     const { id } = req.params;
     const allowed = ['pending','confirmed','cancelled','completed'];
-    if (!allowed.includes(status)) return res.status(400).json({ msg: "Invalid status" });
-    const booking = await Booking.findByIdAndUpdate(id, { status }, { new: true });
+    if (status && !allowed.includes(status)) return res.status(400).json({ msg: "Invalid status" });
+    
+    const updateData = { updatedAt: new Date() };
+    if (status) updateData.status = status;
+    
+    // Handle admin assignment/unassignment
+    if (adminId !== undefined) {
+      if (adminId === null || adminId === '') {
+        // Unassign admin
+        updateData.assignedAdminId = null;
+        updateData.assignedAdminName = null;
+      } else {
+        // Assign admin
+        updateData.assignedAdminId = adminId;
+        if (adminName) {
+          updateData.assignedAdminName = adminName;
+        } else {
+          // If adminName not provided, fetch it from Admin model
+          const Admin = require("../models/Admin");
+          const adminUser = await Admin.findById(adminId);
+          if (adminUser) {
+            updateData.assignedAdminName = adminUser.name;
+          }
+        }
+      }
+    }
+    
+    const booking = await Booking.findByIdAndUpdate(
+      id,
+      updateData,
+      { new: true }
+    );
     if (!booking) return res.status(404).json({ msg: "Booking not found" });
     res.json({ msg: "Booking updated", booking });
   } catch (error) {
-    res.status(500).json({ msg: "Server error" });
+    console.error("Update booking error:", error);
+    res.status(500).json({ msg: "Server error: " + error.message });
   }
 });
 

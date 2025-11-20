@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "./AdminLogin.css";
+import { apiFetch } from "../../utils/api";
 
 function AdminLogin({ setPage, setAdmin }) {
   const [form, setForm] = useState({ email: "", password: "" });
@@ -35,7 +36,7 @@ function AdminLogin({ setPage, setAdmin }) {
     }
 
     try {
-      const res = await fetch("http://localhost:5000/admin/login", {
+      const res = await apiFetch("/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),

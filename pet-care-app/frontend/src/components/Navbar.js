@@ -46,6 +46,9 @@ function Navbar({ setPage, user, setUser, admin, setAdmin }) {
             <button style={styles.btn} onClick={() => setPage("booking")}>
               Book Service
             </button>
+            <button style={styles.btn} onClick={() => setPage("booking-tracking")}>
+              Track Bookings
+            </button>
             <button style={styles.btn} onClick={handleLogout}>
               Logout
             </button>

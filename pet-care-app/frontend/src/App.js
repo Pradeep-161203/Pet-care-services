@@ -7,7 +7,7 @@ import Services from "./pages/Services";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Booking from "./pages/Booking";
-import Profile from "./pages/Profile";
+import BookingTracking from "./pages/BookingTracking";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminSignup from "./pages/admin/AdminSignup";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -29,6 +29,7 @@ function App() {
         {page === "about" && <About setPage={setPage} />}
         {page === "contact" && <Contact setPage={setPage} user={user} />}
         {page === "booking" && <Booking setPage={setPage} user={user} />}
+        {page === "booking-tracking" && <BookingTracking setPage={setPage} user={user} />}
         {/* Profile removed */}
         
         {/* Admin Pages */}

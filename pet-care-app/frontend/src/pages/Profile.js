@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import "./Profile.css";
+import { apiFetch } from "../utils/api";
 
 function Profile({ setPage, user, setUser }) {
   const [activeTab, setActiveTab] = useState("profile");
@@ -14,6 +15,10 @@ function Profile({ setPage, user, setUser }) {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingsError, setBookingsError] = useState("");
+  const [lastBookingsFetch, setLastBookingsFetch] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -46,32 +51,64 @@ function Profile({ setPage, user, setUser }) {
     setPage("login");
   };
 
-  const mockBookings = [
-    {
-      id: 1,
-      service: "Pet Grooming",
-      date: "2024-01-15",
-      time: "10:00 AM",
-      status: "Confirmed",
-      pet: "Buddy"
+  const formatDateTime = (value) => {
+    if (!value) return "Not available";
+    return new Date(value).toLocaleString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  };
+
+  const fetchBookings = useCallback(
+    async (signal) => {
+      if (!user?.id) return;
+      setBookingsLoading(true);
+      setBookingsError("");
+      try {
+        const res = await apiFetch(`/bookings?userId=${user.id}`, { signal });
+        const contentType = res.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          const text = await res.text();
+          throw new Error("Unexpected response from server. " + text.slice(0, 120));
+        }
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.msg || "Failed to load bookings");
+        }
+        setBookings(data.bookings || []);
+        setLastBookingsFetch(new Date());
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        setBookingsError(error.message || "Unable to load bookings");
+      } finally {
+        setBookingsLoading(false);
+      }
     },
-    {
-      id: 2,
-      service: "Veterinary Checkup",
-      date: "2024-01-20",
-      time: "2:30 PM",
-      status: "Pending",
-      pet: "Buddy"
-    },
-    {
-      id: 3,
-      service: "Pet Training",
-      date: "2024-01-25",
-      time: "11:00 AM",
-      status: "Completed",
-      pet: "Buddy"
+    [user?.id]
+  );
+
+  useEffect(() => {
+    if (activeTab !== "bookings" || !user?.id) return;
+    const controller = new AbortController();
+    fetchBookings(controller.signal);
+    const interval = setInterval(() => fetchBookings(), 15000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [activeTab, user?.id, fetchBookings]);
+
+  useEffect(() => {
+    if (!user) {
+      setBookings([]);
+      setBookingsError("");
+      setLastBookingsFetch(null);
+      setBookingsLoading(false);
     }
-  ];
+  }, [user]);
 
   const mockPets = [
     {
@@ -311,28 +348,64 @@ function Profile({ setPage, user, setUser }) {
             <div className="tab-content">
               <div className="tab-header">
                 <h2>My Bookings</h2>
-                <button 
-                  className="btn-primary"
-                  onClick={() => setPage("booking")}
-                >
-                  Book New Service
-                </button>
+                <div className="bookings-actions">
+                  {lastBookingsFetch && (
+                    <small className="bookings-sync">
+                      Last updated: {formatDateTime(lastBookingsFetch)}
+                    </small>
+                  )}
+                  <button 
+                    className="btn-secondary"
+                    onClick={() => fetchBookings()}
+                    disabled={bookingsLoading}
+                  >
+                    {bookingsLoading ? "Refreshing..." : "Refresh"}
+                  </button>
+                  <button 
+                    className="btn-primary"
+                    onClick={() => setPage("booking")}
+                  >
+                    Book New Service
+                  </button>
+                </div>
               </div>
 
+              {bookingsError && (
+                <div className="error-message">{bookingsError}</div>
+              )}
+
+              {bookingsLoading && !bookings.length && (
+                <div className="bookings-loading">Loading your bookings...</div>
+              )}
+
+              {!bookingsLoading && !bookingsError && bookings.length === 0 && (
+                <div className="bookings-empty">
+                  <p>You haven't booked any services yet.</p>
+                  <button className="btn-primary" onClick={() => setPage("booking")}>
+                    Book your first service
+                  </button>
+                </div>
+              )}
+
               <div className="bookings-list">
-                {mockBookings.map((booking) => (
-                  <div key={booking.id} className="booking-card">
+                {bookings.map((booking) => (
+                  <div key={booking._id} className="booking-card">
                     <div className="booking-info">
-                      <h3>{booking.service}</h3>
-                      <p><strong>Pet:</strong> {booking.pet}</p>
-                      <p><strong>Date:</strong> {booking.date}</p>
-                      <p><strong>Time:</strong> {booking.time}</p>
+                      <h3>{booking.serviceName || "Pet Care Service"}</h3>
+                      <p><strong>Pet:</strong> {booking.petName || "N/A"} {booking.petType ? `(${booking.petType})` : ""}</p>
+                      <p><strong>Appointment:</strong> {booking.date || "TBD"} {booking.time || ""}</p>
+                      <p><strong>Requested on:</strong> {formatDateTime(booking.createdAt)}</p>
+                      <p><strong>Last update:</strong> {formatDateTime(booking.updatedAt)}</p>
                     </div>
                     <div className="booking-status">
-                      <span className={`status-badge ${booking.status.toLowerCase()}`}>
-                        {booking.status}
+                      <span className={`status-badge ${(booking.status || "pending").toLowerCase()}`}>
+                        {(booking.status || "pending").toUpperCase()}
                       </span>
-                      <button className="btn-secondary">View Details</button>
+                      {booking.specialRequests && (
+                        <small className="booking-notes">
+                          Notes: {booking.specialRequests}
+                        </small>
+                      )}
                     </div>
                   </div>
                 ))}

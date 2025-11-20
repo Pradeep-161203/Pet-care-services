@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./Services.css";
+import { apiFetch, buildImageUrl } from "../utils/api";
 
 function Services({ setPage, user }) {
   const [selectedService, setSelectedService] = useState(null);
@@ -10,7 +11,7 @@ function Services({ setPage, user }) {
   useEffect(() => {
     const fetchServices = async () => {
       try {
-        const res = await fetch("http://localhost:5000/services");
+        const res = await apiFetch("/services");
         const contentType = res.headers.get("content-type") || "";
         if (!contentType.includes("application/json")) {
           const text = await res.text();
@@ -27,7 +28,7 @@ function Services({ setPage, user }) {
           features: s.features || [],
           price: s.priceText,
           duration: s.durationText,
-          image: s.imageUrl || "/images/vetinary.png"
+          image: s.imageUrl ? buildImageUrl(s.imageUrl) : "/images/vetinary.png"
         })));
       } catch (e) {
         setError(e.message || "Unable to load services");

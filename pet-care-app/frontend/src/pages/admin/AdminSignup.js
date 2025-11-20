@@ -1,18 +1,17 @@
 import React, { useState } from "react";
-import "./Signup.css";
+import "./AdminSignup.css";
+import { apiFetch } from "../../utils/api";
 
-function Signup({ setPage, setUser }) {
+function AdminSignup({ setPage, setAdmin }) {
   const [form, setForm] = useState({
-    fullName: "",
+    name: "",
     email: "",
     password: "",
-    phone: "",
-    address: ""
+    confirmPassword: ""
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, feedback: "" });
-  const [showPassword, setShowPassword] = useState(false);
 
   const validatePassword = (password) => {
     const requirements = {
@@ -54,8 +53,8 @@ function Signup({ setPage, setUser }) {
     setLoading(true);
 
     // Basic validation
-    if (!form.fullName || !form.email || !form.password) {
-      setError("Please fill in all required fields");
+    if (!form.name || !form.email || !form.password) {
+      setError("Please fill in all fields");
       setLoading(false);
       return;
     }
@@ -68,40 +67,46 @@ function Signup({ setPage, setUser }) {
       return;
     }
 
-    // Password strength validation
-    if (passwordStrength.score < 3) {
-      setError("Password is too weak. Please include uppercase, lowercase, numbers, and special characters.");
+    // Password confirmation
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match");
       setLoading(false);
       return;
     }
 
+    // Password strength validation
+    if (passwordStrength.score < 4) {
+      setError("Password must be very strong for admin accounts. Please include uppercase, lowercase, numbers, and special characters.");
+      setLoading(false);
+      return;
+    }
+
+    // Admin key validation removed
+
     try {
-      const response = await fetch("http://localhost:5000/signup", {
+      const res = await apiFetch("/admin/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: form.fullName,
+          name: form.name,
           email: form.email,
-          password: form.password,
-          phone: form.phone,
-          address: form.address
+          password: form.password
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
+      const data = await res.json();
+      if (!res.ok) {
         setError(data.msg || "Signup failed. Please try again.");
       } else {
-        alert(data.msg || "Account created successfully! Please login.");
-        setPage("login");
+        alert("Admin account created successfully! Please login.");
+        setPage("admin-login");
       }
-    } catch (error) {
+    } catch (err) {
       setError("Network error. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
-
 
   const getStrengthClass = (score) => {
     if (score <= 2) return "strength-weak";
@@ -111,32 +116,36 @@ function Signup({ setPage, setUser }) {
   };
 
   return (
-    <div className="signup-container">
-      <div className="signup-card">
-        <h2>Create an Account</h2>
-        <form onSubmit={handleSubmit}>
+    <div className="admin-signup-container">
+      <div className="admin-signup-card">
+        <div className="admin-header">
+          <h1>🔐 Create Admin Account</h1>
+          <p>Set up admin access for the dashboard</p>
+        </div>
+        
+        <form onSubmit={handleSubmit} className="admin-form">
           <div className="form-group">
-            <label htmlFor="fullName">Full Name *</label>
+            <label htmlFor="name">Full Name</label>
             <input
               type="text"
-              id="fullName"
-              name="fullName"
-              value={form.fullName}
+              id="name"
+              name="name"
+              value={form.name}
               placeholder="Enter your full name"
               onChange={handleChange}
               required
-              className={error && !form.fullName ? "error" : ""}
+              className={error && !form.name ? "error" : ""}
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="email">Email Address *</label>
+            <label htmlFor="email">Admin Email</label>
             <input
               type="email"
               id="email"
               name="email"
               value={form.email}
-              placeholder="Enter your email"
+              placeholder="admin@example.com"
               onChange={handleChange}
               required
               className={error && !form.email ? "error" : ""}
@@ -144,46 +153,24 @@ function Signup({ setPage, setUser }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="password">Password *</label>
-            <div style={{ position: "relative" }}>
-              <input
-                type={showPassword ? "text" : "password"}
-                id="password"
-                name="password"
-                value={form.password}
-                placeholder="Create a strong password"
-                onChange={handleChange}
-                required
-                className={error && !form.password ? "error" : ""}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: "absolute",
-                  right: "12px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "18px",
-                  color: "#666",
-                  padding: "0",
-                  width: "auto",
-                  height: "auto"
-                }}
-              >
-                {showPassword ? "👁️" : "👁️‍🗨️"}
-              </button>
-            </div>
+            <label htmlFor="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              value={form.password}
+              placeholder="Create a very strong password"
+              onChange={handleChange}
+              required
+              className={error && !form.password ? "error" : ""}
+            />
             
             {form.password && (
               <div className="password-strength">
                 <div className="strength-bar">
                   <div className={`strength-fill ${getStrengthClass(passwordStrength.score)}`}></div>
                 </div>
-                <div style={{ marginTop: "4px", fontSize: "12px", color: "#666" }}>
+                <div className="strength-text">
                   Password strength: {passwordStrength.feedback}
                 </div>
                 <div className="password-requirements">
@@ -213,45 +200,49 @@ function Signup({ setPage, setUser }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="phone">Phone Number</label>
+            <label htmlFor="confirmPassword">Confirm Password</label>
             <input
-              type="tel"
-              id="phone"
-              name="phone"
-              value={form.phone}
-              placeholder="Indian phone (e.g., +91 9876543210)"
+              type="password"
+              id="confirmPassword"
+              name="confirmPassword"
+              value={form.confirmPassword}
+              placeholder="Confirm your password"
               onChange={handleChange}
+              required
+              className={error && form.password !== form.confirmPassword ? "error" : ""}
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="address">Address</label>
-            <input
-              type="text"
-              id="address"
-              name="address"
-              value={form.address}
-              placeholder="Enter your address"
-              onChange={handleChange}
-            />
-          </div>
 
           {error && <div className="error-message">{error}</div>}
 
-          <button type="submit" disabled={loading}>
+          <button type="submit" disabled={loading} className="admin-signup-btn">
             {loading && <span className="loading-spinner"></span>}
-            {loading ? "Creating Account..." : "Create Account"}
+            {loading ? "Creating Account..." : "Create Admin Account"}
           </button>
         </form>
-        <div className="signup-footer">
-          Already have an account?{" "}
-          <a href="#" onClick={(e) => { e.preventDefault(); setPage("login"); }}>
-            Login here
-          </a>
+
+        <div className="admin-footer">
+          <p>Already have admin access?</p>
+          <button 
+            className="login-link"
+            onClick={() => setPage("admin-login")}
+          >
+            Login Here
+          </button>
+        </div>
+
+        <div className="back-to-site">
+          <button 
+            className="back-btn"
+            onClick={() => setPage("home")}
+          >
+            ← Back to Main Site
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-export default Signup;
+export default AdminSignup;

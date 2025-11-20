@@ -1,33 +1,47 @@
 import React from "react";
 import "./About.css";
 
+const storyImage = "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=900&q=80";
+const teamImages = [
+  "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1508672019048-805c876b67e2?auto=format&fit=crop&w=600&q=80",
+  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=600&q=80"
+];
+
+const handleImageError = (event) => {
+  if (event?.target) {
+    event.target.src = "/images/vetinary.png";
+  }
+};
+
 function About({ setPage }) {
   const teamMembers = [
     {
       name: "Dr. Sarah Johnson",
       role: "Chief Veterinarian",
-      image: "/images/team1.jpg",
+      image: teamImages[0],
       bio: "15+ years of experience in veterinary medicine with specialization in small animal care.",
       credentials: "DVM, PhD in Animal Behavior"
     },
     {
       name: "Mike Rodriguez",
       role: "Head Groomer",
-      image: "/images/team2.jpg",
+      image: teamImages[1],
       bio: "Professional groomer with 10+ years of experience and certified in advanced grooming techniques.",
       credentials: "Certified Professional Groomer"
     },
     {
       name: "Lisa Chen",
       role: "Training Specialist",
-      image: "/images/team3.jpg",
+      image: teamImages[2],
       bio: "Animal behaviorist and certified trainer specializing in positive reinforcement methods.",
       credentials: "Certified Professional Dog Trainer"
     },
     {
       name: "David Thompson",
       role: "Operations Manager",
-      image: "/images/team4.jpg",
+      image: teamImages[3],
       bio: "Ensures smooth operations and exceptional customer service for all our clients.",
       credentials: "MBA, 8+ years in pet care industry"
     }
@@ -90,7 +104,7 @@ function About({ setPage }) {
             </p>
           </div>
           <div className="story-image">
-            <img src="/images/about-story.jpg" alt="Our Story" />
+            <img src={storyImage} alt="Our Story" onError={handleImageError} />
           </div>
         </div>
       </div>
@@ -134,7 +148,7 @@ function About({ setPage }) {
             {teamMembers.map((member, index) => (
               <div key={index} className="team-card">
                 <div className="member-image">
-                  <img src={member.image} alt={member.name} />
+                  <img src={member.image} alt={member.name} onError={handleImageError} />
                 </div>
                 <div className="member-info">
                   <h3>{member.name}</h3>
